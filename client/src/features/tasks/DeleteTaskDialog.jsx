@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { deleteTaskAPI } from '../../api/clientAPI.js'
+import { deleteTask } from '../../api/clientAPI.js'
 import DeleteConfirmation from '../../components/DeleteConfirmation.jsx'
 import { SERVER_UNREACHABLE, errorMessage } from '../../utils/errorMessages.js'
 
-export default function DeleteTaskDialog({ task, intUserToken, onClose, onDeleted }) {
+export default function DeleteTaskDialog({ task, onClose, onDeleted }) {
   const [error, setError] = useState(null)
   const [pending, setPending] = useState(false)
 
@@ -11,7 +11,7 @@ export default function DeleteTaskDialog({ task, intUserToken, onClose, onDelete
     setPending(true)
     setError(null)
     try {
-      const [failed, code, message] = await deleteTaskAPI({ intUserToken, intTaskID: task.taskID })
+      const [failed, code, message] = await deleteTask(task.taskID)
       if (failed) setError(errorMessage(code, message))
       else onDeleted()
     } catch {

@@ -1,9 +1,8 @@
 import { useState } from 'react'
 import { Menu, MenuItem } from '@mui/material'
 import { useDraggable } from '@dnd-kit/core'
-import { ArrowUpRight, CalendarDays, Ellipsis, GripVertical, UsersRound } from 'lucide-react'
+import { ArrowUpRight, CalendarDays, Ellipsis, GripVertical } from 'lucide-react'
 import { PRIORITY_LABELS, STATUS_LABELS } from '../utils/labels.js'
-import { hasPermission } from '../utils/permissions.js'
 
 function formatDueDate(dueDate) {
   const [year, month, day] = dueDate.split('-')
@@ -30,7 +29,6 @@ function TaskDetails({ task }) {
             <time dateTime={task.dueDate}>{formatDueDate(task.dueDate)}</time>
           </span>
         )}
-        {task.shared && <UsersRound className="shared-icon" size={15} role="img" aria-label="Shared" />}
       </span>
     </>
   )
@@ -42,11 +40,10 @@ export function TaskPreview({ task }) {
 
 export default function TaskCard({ task, movePending, onClick, onMove }) {
   const [moveMenu, setMoveMenu] = useState(null)
-  const canMove = hasPermission(task.permission, 'W')
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging } = useDraggable({
     id: task.taskID,
     data: { task },
-    disabled: !canMove || movePending,
+    disabled: movePending,
   })
 
   function handlePointerDown(event) {
@@ -64,32 +61,30 @@ export default function TaskCard({ task, movePending, onClick, onMove }) {
       >
         <TaskDetails task={task} />
       </button>
-      {canMove && (
-        <div className="task-actions">
-          <button
-            ref={setActivatorNodeRef}
-            type="button"
-            className="icon-control drag-handle"
-            {...attributes}
-            {...listeners}
-            aria-label={'Drag ' + task.name}
-            disabled={movePending}
-          >
-            <GripVertical size={17} aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            className="icon-control"
-            aria-label="Move to…"
-            aria-haspopup="menu"
-            aria-expanded={moveMenu != null}
-            disabled={movePending}
-            onClick={(event) => setMoveMenu(event.currentTarget)}
-          >
-            <Ellipsis size={18} aria-hidden="true" />
-          </button>
-        </div>
-      )}
+      <div className="task-actions">
+        <button
+          ref={setActivatorNodeRef}
+          type="button"
+          className="icon-control drag-handle"
+          {...attributes}
+          {...listeners}
+          aria-label={'Drag ' + task.name}
+          disabled={movePending}
+        >
+          <GripVertical size={17} aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          className="icon-control"
+          aria-label="Move to…"
+          aria-haspopup="menu"
+          aria-expanded={moveMenu != null}
+          disabled={movePending}
+          onClick={(event) => setMoveMenu(event.currentTarget)}
+        >
+          <Ellipsis size={18} aria-hidden="true" />
+        </button>
+      </div>
       <Menu anchorEl={moveMenu} open={moveMenu != null} onClose={() => setMoveMenu(null)}>
         {Object.entries(STATUS_LABELS)
           .filter(([status]) => status !== task.status)

@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, TextField } from '@mui/material'
-import { addCategoryAPI, editCategoryAPI } from '../../api/clientAPI.js'
+import { addCategory, editCategory } from '../../api/clientAPI.js'
 import { SERVER_UNREACHABLE, errorMessage } from '../../utils/errorMessages.js'
 
-export default function CategoryDialog({ category, intUserToken, onClose, onSaved }) {
+export default function CategoryDialog({ category, onClose, onSaved }) {
   const [name, setName] = useState(category?.name ?? '')
   const [color, setColor] = useState(category?.color ?? '#6353e6')
   const [error, setError] = useState(null)
@@ -16,8 +16,8 @@ export default function CategoryDialog({ category, intUserToken, onClose, onSave
     setError(null)
     try {
       const [failed, code, message] = category
-        ? await editCategoryAPI({ intUserToken, intCategoryID: category.catID, strNewName: name, strColor: color })
-        : await addCategoryAPI({ intUserToken, strCategoryName: name, strColor: color })
+        ? await editCategory(category.catID, { name, color })
+        : await addCategory({ name, color })
       if (failed) setError(errorMessage(code, message))
       else onSaved()
     } catch {

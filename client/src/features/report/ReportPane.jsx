@@ -3,7 +3,7 @@ import {
   Alert, Button, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TableSortLabel, TextField,
 } from '@mui/material'
 import { ChartNoAxesCombined } from 'lucide-react'
-import { generateProgressReportAPI } from '../../api/clientAPI.js'
+import { generateProgressReport } from '../../api/clientAPI.js'
 import { SERVER_UNREACHABLE, errorMessage } from '../../utils/errorMessages.js'
 import { TERM_LABELS } from '../../utils/labels.js'
 
@@ -26,7 +26,7 @@ function sortValue(row, column) {
   return row[column] ?? -1
 }
 
-export default function ReportPane({ intUserToken }) {
+export default function ReportPane() {
   const [startDate, setStartDate] = useState(() => today().slice(0, 8) + '01')
   const [endDate, setEndDate] = useState(today)
   const [rows, setRows] = useState(null)
@@ -41,9 +41,7 @@ export default function ReportPane({ intUserToken }) {
     setPending(true)
     setError(null)
     try {
-      const [failed, result, message] = await generateProgressReportAPI({
-        intUserToken, dateStartDate: startDate, dateEndDate: endDate,
-      })
+      const [failed, result, message] = await generateProgressReport(startDate, endDate)
       if (failed) setError(errorMessage(result, message))
       else setRows(result)
     } catch {

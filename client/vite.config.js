@@ -1,12 +1,11 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
-const apiPaths = ['/accounts', '/login', '/logout', '/boards', '/tasks', '/categories', '/reports', '/users', '/me']
-
-// https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],
+  build: { assetsInlineLimit: 0, license: { fileName: 'third-party-licenses.md' } },
   server: {
-    proxy: Object.fromEntries(apiPaths.map((path) => [path, 'http://localhost:3000'])),
+    host: '127.0.0.1',
+    proxy: { '/api': 'http://127.0.0.1:' + (process.env.PPM_PORT || 4173) },
   },
 })

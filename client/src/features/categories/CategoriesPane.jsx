@@ -1,18 +1,14 @@
 import { useState } from 'react'
 import { Button, IconButton, Tooltip } from '@mui/material'
-import { Folder, Pencil, Plus, Share2, Trash2 } from 'lucide-react'
-import { deleteCategoryAPI } from '../../api/clientAPI.js'
+import { Folder, Pencil, Plus, Trash2 } from 'lucide-react'
+import { deleteCategory } from '../../api/clientAPI.js'
 import DeleteConfirmation from '../../components/DeleteConfirmation.jsx'
 import { SERVER_UNREACHABLE, errorMessage } from '../../utils/errorMessages.js'
-import { ACCESS_LABELS } from '../../utils/labels.js'
-import { hasPermission } from '../../utils/permissions.js'
 import CategoryDialog from './CategoryDialog.jsx'
-import ShareCategoryDialog from './ShareCategoryDialog.jsx'
 
-export default function CategoriesPane({ categories, user, intUserToken, onChanged }) {
+export default function CategoriesPane({ categories, onChanged }) {
   const [editing, setEditing] = useState(null)
   const [adding, setAdding] = useState(false)
-  const [sharing, setSharing] = useState(null)
   const [deleting, setDeleting] = useState(null)
   const [deletePending, setDeletePending] = useState(false)
   const [deleteError, setDeleteError] = useState(null)
@@ -31,7 +27,7 @@ export default function CategoriesPane({ categories, user, intUserToken, onChang
     setDeletePending(true)
     setDeleteError(null)
     try {
-      const [failed, code, message] = await deleteCategoryAPI({ intUserToken, intCategoryID: deleting.catID })
+      const [failed, code, message] = await deleteCategory(deleting.catID)
       if (failed) setDeleteError(errorMessage(code, message))
       else {
         setDeleting(null)
@@ -60,25 +56,16 @@ export default function CategoriesPane({ categories, user, intUserToken, onChang
                 <div className="category-identity">
                   <span className="category-swatch" style={{ '--category-color': category.color }} aria-hidden="true" />
                   <span className="category-name">{category.name}</span>
-                  {category.ownerID !== user?.userId && (
-                    <span className="role-pill">{ACCESS_LABELS[category.permission]}</span>
-                  )}
                 </div>
                 <div className="category-actions">
-                  <Tooltip title="Share"><span>
-                    <IconButton aria-label="Share" disabled={!hasPermission(category.permission, 'A')} onClick={() => setSharing(category)}>
-                      <Share2 size={17} />
-                    </IconButton>
-                  </span></Tooltip>
                   <Tooltip title="Edit"><span>
-                    <IconButton aria-label="Edit" disabled={!hasPermission(category.permission, 'A')} onClick={() => setEditing(category)}>
+                    <IconButton aria-label="Edit" onClick={() => setEditing(category)}>
                       <Pencil size={17} />
                     </IconButton>
                   </span></Tooltip>
                   <Tooltip title="Delete"><span>
                     <IconButton
                       aria-label="Delete"
-                      disabled={category.permission !== 'O'}
                       onClick={() => {
                         setDeleteError(null)
                         setDeleting(category)
@@ -94,9 +81,8 @@ export default function CategoriesPane({ categories, user, intUserToken, onChang
         )}
       </div>
       {(editing || adding) && (
-        <CategoryDialog category={editing} intUserToken={intUserToken} onClose={closeEditor} onSaved={handleSaved} />
+        <CategoryDialog category={editing} onClose={closeEditor} onSaved={handleSaved} />
       )}
-      {sharing && <ShareCategoryDialog category={sharing} intUserToken={intUserToken} onClose={() => setSharing(null)} />}
       {deleting && (
         <DeleteConfirmation
           title="Delete category?"

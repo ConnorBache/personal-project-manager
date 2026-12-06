@@ -1,66 +1,38 @@
-# PPM: Personal Project Manager
+# Personal Project Manager · Local edition
 
-A personal sprint board.
+Daily, Weekly, Monthly, and Long-term boards with task dragging, categories, rollover, and progress reports. The app opens directly to the board and runs offline.
 
-| Path                  | What's in it                                                 |
-|-----------------------|--------------------------------------------------------------|
-| `docs/`               | Project description, design doc, schema spreadsheet          |
-| `db/`                 | `schema.sql` (tables) and `queries/` (feature queries)       |
-| `APILayer.js`         | Express routes                                               |
-| `applicationLayer.js` | Validation and permission checks                             |
-| `databaseLayer.js`    | MySQL connection and query execution                         |
-| `server/`             | Backend helpers for validation, credentials, and board rows  |
-| `client/`             | React + MUI frontend (Vite)                                  |
+## Start the Windows package
 
-## Prerequisites
+Extract the ZIP and double-click **Start PPM.cmd**. Your default browser opens at `http://127.0.0.1:4173/`. Keep the launcher window open while using the app. Close it to stop the app.
 
-- [Node.js](https://nodejs.org) LTS
-- [MySQL Community Server](https://dev.mysql.com/downloads/mysql/)
+## Build from source
 
-## Setup
-
-Start MySQL if it isn't already running:
-
-| OS      | Command                                                   |
-|---------|-----------------------------------------------------------|
-| macOS   | `sudo /usr/local/mysql/support-files/mysql.server start`  |
-| Windows | Runs as a service after install (`net start MySQL80` from an admin prompt otherwise) |
-| Linux   | `sudo systemctl start mysql`                              |
-
-Create the database and load the schema:
+With Node.js 24.15 or newer:
 
 ```sh
-mysql -u root -p -e "CREATE DATABASE ppm;"
-mysql -u root -p ppm -e "source db/schema.sql"
+npm ci
+npm --prefix client ci
+npm run build
+npm start
 ```
 
-On Windows, if `mysql` isn't found, add MySQL's `bin` folder (e.g. `C:\Program Files\MySQL\MySQL Server 8.4\bin`) to your PATH.
+On Windows you can also double-click **Start PPM.cmd** after building. To develop the UI, run `npm --prefix client run dev` in a second terminal while the local app runs.
 
-Create a `.env` file in the project root with your MySQL login:
+## Data
 
-```dotenv
-DB_USER=root
-DB_PASSWORD=
-```
+The app uses one SQLite file. It starts with an empty workspace and has no accounts, sharing, or synchronization with the hosted edition.
 
-`DB_HOST`, `DB_PORT`, and `DB_NAME` default to `127.0.0.1`, `3306`, and `ppm`. If the connection
-fails with an RSA public key error, set `DB_SERVER_PUBLIC_KEY` to the path of the server's
-`public_key.pem`.
+- Windows: `%LOCALAPPDATA%\Personal Project Manager\ppm.sqlite`
+- macOS: `~/Library/Application Support/Personal Project Manager/ppm.sqlite`
+- Linux: `${XDG_DATA_HOME:-$HOME/.local/share}/personal-project-manager/ppm.sqlite`
 
-A database created before `LoginSession` was added needs
-`db/migrations/add_sessions_and_permissions.sql` applied once.
+Close the app before copying the SQLite file for a backup. Set `PPM_DATA_DIR` to use another data directory or `PPM_PORT` to use another loopback port.
 
-## Running
+## Tests
 
 ```sh
-npm install
-node --env-file=.env -e "require('./APILayer').listen(3000)"
-```
-
-In another terminal:
-
-```sh
-cd client
-npm install
-npm run dev     # http://localhost:5173
+npm --prefix client run lint
+npm run build
+npm test
 ```

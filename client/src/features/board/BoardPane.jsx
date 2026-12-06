@@ -6,13 +6,12 @@ import {
   rectIntersection, useSensor, useSensors,
 } from '@dnd-kit/core'
 import { ArrowRightLeft, Plus } from 'lucide-react'
-import { moveTaskAPI } from '../../api/clientAPI.js'
+import { moveTask } from '../../api/clientAPI.js'
 import BoardColumn from '../../components/BoardColumn.jsx'
 import { TaskPreview } from '../../components/TaskCard.jsx'
 import ErrorToast from '../../components/ErrorToast.jsx'
 import { SERVER_UNREACHABLE, errorMessage } from '../../utils/errorMessages.js'
 import { STATUS_LABELS, TERM_LABELS } from '../../utils/labels.js'
-import { hasPermission } from '../../utils/permissions.js'
 import TaskDialog from '../tasks/TaskDialog.jsx'
 import RollOverDialog from './RollOverDialog.jsx'
 
@@ -40,7 +39,7 @@ function columnCollision(args) {
   return args.pointerCoordinates ? pointerWithin(args) : rectIntersection(args)
 }
 
-export default function BoardPane({ tasks = [], term, categories, intUserToken, onChanged }) {
+export default function BoardPane({ tasks = [], term, categories, onChanged }) {
   const [openTask, setOpenTask] = useState(null)
   const [creating, setCreating] = useState(false)
   const [rollingOver, setRollingOver] = useState(false)
@@ -64,18 +63,13 @@ export default function BoardPane({ tasks = [], term, categories, intUserToken, 
   }
 
   async function handleMove(task, status) {
-    const destination = task.tabIDs[status]
-    if (pendingMove || !destination || status === task.status || !hasPermission(task.permission, 'W')) return
+    if (pendingMove || status === task.status) return
 
     setPendingMove({ id: task.taskID, status })
     try {
-      const [failed, code, message] = await moveTaskAPI({
-        intUserToken,
-        intTaskID: task.taskID,
-        intDestTabID: destination,
-      })
+      const [failed, code, message] = await moveTask(task.taskID, status)
       if (failed) setError(errorMessage(code, message))
-      if (!failed || code === 4) await onChanged()
+      if (!failed || code === 9) await onChanged()
     } catch {
       setError(SERVER_UNREACHABLE)
     } finally {
@@ -135,13 +129,12 @@ export default function BoardPane({ tasks = [], term, categories, intUserToken, 
           task={openTask}
           term={term}
           categories={categories}
-          intUserToken={intUserToken}
           onClose={handleClose}
           onSaved={handleSaved}
         />
       )}
       {rollingOver && (
-        <RollOverDialog term={term} intUserToken={intUserToken} onClose={handleClose} onSaved={handleSaved} />
+        <RollOverDialog term={term} onClose={handleClose} onSaved={handleSaved} />
       )}
       <ErrorToast message={error} onClose={() => setError(null)} />
     </section>

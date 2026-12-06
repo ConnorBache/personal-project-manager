@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, TextField } from '@mui/material'
 import { ArrowRightLeft } from 'lucide-react'
-import { rollOverAPI } from '../../api/clientAPI.js'
+import { rollOver } from '../../api/clientAPI.js'
 import { SERVER_UNREACHABLE, errorMessage } from '../../utils/errorMessages.js'
 import { TERM_LABELS } from '../../utils/labels.js'
 
 const terms = Object.keys(TERM_LABELS)
 
-export default function RollOverDialog({ term, intUserToken, onClose, onSaved }) {
+export default function RollOverDialog({ term, onClose, onSaved }) {
   const [from, setFrom] = useState(term)
   const [to, setTo] = useState(terms[terms.indexOf(term) + 1] ?? '')
   const [error, setError] = useState(null)
@@ -19,9 +19,7 @@ export default function RollOverDialog({ term, intUserToken, onClose, onSaved })
     setPending(true)
     setError(null)
     try {
-      const [failed, code, message] = await rollOverAPI({
-        intUserToken, enumOldBoard: from, enumNewBoard: to,
-      })
+      const [failed, code, message] = await rollOver(from, to)
       if (failed) setError(errorMessage(code, message))
       else onSaved()
     } catch {

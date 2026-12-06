@@ -1,8 +1,21 @@
 const boardTerms = new Set(['daily', 'weekly', 'monthly', 'long_term'])
 const priorities = new Set(['low', 'medium', 'high'])
+const statuses = new Set(['new', 'in_progress', 'done'])
+
+class RequestError extends Error {
+    constructor(status, code, message) {
+        super(message)
+        this.status = status
+        this.code = code
+    }
+}
 
 function invalid(message) {
-    return [1, 5, message]
+    throw new RequestError(400, 5, message)
+}
+
+function unavailable(message) {
+    throw new RequestError(404, 9, message)
 }
 
 function isText(value, maximumLength) {
@@ -15,62 +28,50 @@ function isCalendarDate(value) {
     return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value
 }
 
-function validateAccount(username, email, password) {
-    if (!isText(username, 30) || [...username].length < 3) {
-        return invalid('Use a username between 3 and 30 characters.')
-    }
-    if (email.length > 255 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-        return invalid('Enter a valid email address.')
-    }
-    if ([...password].length < 8) return invalid('Use at least eight password characters.')
+function itemID(value) {
+    const id = typeof value === 'string' && /^[1-9]\d*$/.test(value) ? Number(value) : value
+    if (!Number.isSafeInteger(id) || id < 1) invalid('Invalid item ID')
+    return id
 }
 
-function validateOptionalIds(...values) {
-    for (const value of values) {
-        if (value == null) continue
-        if (!Number.isInteger(value) || value <= 0 || value > 2147483647) {
-            return invalid('Choose a valid task column or category.')
-        }
-    }
-}
-
-function validateTaskFields(name, priority, description, dueDate, categoryId) {
-    if (name != null && !isText(name, 100)) return invalid('Use a task name of 1 to 100 characters.')
-    if (priority != null && !priorities.has(priority)) return invalid('Choose a valid task priority.')
+function taskFields({ name, priority, description = null, dueDate = null, catID = null }) {
+    if (!isText(name, 100)) invalid('Use a task name of 1 to 100 characters')
+    if (!priorities.has(priority)) invalid('Choose a valid task priority')
     if (description != null && (typeof description !== 'string' || [...description].length > 1000)) {
-        return invalid('Use a description of at most 1,000 characters.')
+        invalid('Use a description of at most 1,000 characters')
     }
-    if (dueDate != null && !isCalendarDate(dueDate)) return invalid('Enter a valid due date.')
-    return validateOptionalIds(categoryId)
+    if (dueDate != null && !isCalendarDate(dueDate)) invalid('Enter a valid due date')
+    if (catID != null && (!Number.isSafeInteger(catID) || catID < 1)) invalid('Choose a valid category')
+    return { name: name.trim(), priority, description, dueDate, catID }
 }
 
-function validateCategoryFields(name, color) {
-    if (name != null && !isText(name, 30)) return invalid('Use a category name of 1 to 30 characters.')
-    if (color != null && !isText(color, 7)) return invalid('Enter a category color of at most 7 characters.')
+function categoryFields({ name, color }) {
+    if (!isText(name, 30)) invalid('Use a category name of 1 to 30 characters')
+    if (typeof color !== 'string' || !/^#[0-9a-f]{6}$/i.test(color)) invalid('Choose a valid category color')
+    return { name: name.trim(), color }
 }
 
-function validateBoardTerm(term) {
-    if (!boardTerms.has(term)) return invalid('Choose a valid board.')
+function validateBoard(board) {
+    if (!boardTerms.has(board)) invalid('Choose a valid board')
 }
 
-function validateRollover(oldTerm, newTerm) {
-    const invalidBoard = validateBoardTerm(oldTerm) || validateBoardTerm(newTerm)
-    if (invalidBoard) return invalidBoard
-    if (oldTerm === newTerm) return invalid('Choose a different destination board.')
+function validateStatus(status) {
+    if (!statuses.has(status)) invalid('Choose a valid task column')
 }
 
-function validateReportDates(startDate, endDate) {
-    if (!isCalendarDate(startDate) || !isCalendarDate(endDate)) return invalid('Enter valid report dates.')
-    if (startDate > endDate) return invalid('The start date must be on or before the end date.')
-    if (endDate === '9999-12-31') return invalid('Choose an earlier end date.')
+function validateRollover(from, to) {
+    validateBoard(from)
+    validateBoard(to)
+    if (from === to) invalid('Choose a different destination board')
+}
+
+function validateReportDates(start, end) {
+    if (!isCalendarDate(start) || !isCalendarDate(end)) invalid('Enter valid report dates')
+    if (start > end) invalid('The start date must be on or before the end date')
+    if (end === '9999-12-31') invalid('Choose an earlier end date')
 }
 
 module.exports = {
-    validateAccount,
-    validateOptionalIds,
-    validateTaskFields,
-    validateCategoryFields,
-    validateBoardTerm,
-    validateRollover,
-    validateReportDates
+    boardTerms, RequestError, invalid, unavailable, itemID, taskFields, categoryFields,
+    validateBoard, validateStatus, validateRollover, validateReportDates,
 }

@@ -1,8 +1,6 @@
-import { useState } from 'react'
-import { Menu, MenuItem } from '@mui/material'
 import {
-  Calendar, CalendarDays, CalendarRange, ChartNoAxesCombined, ChevronDown, Folder,
-  Layers3, LayoutPanelTop, LogOut, Sun,
+  Calendar, CalendarDays, CalendarRange, ChartNoAxesCombined, Folder,
+  Layers3, LayoutPanelTop, Sun,
 } from 'lucide-react'
 import { TERM_LABELS } from '../utils/labels.js'
 
@@ -27,15 +25,7 @@ export function Brand() {
   )
 }
 
-export default function Navigation({ term, pane, user, logoutPending, onBoard, onPane, onLogout }) {
-  const [accountAnchor, setAccountAnchor] = useState(null)
-  const initials = user?.username?.slice(0, 2).toUpperCase() ?? '–'
-
-  function handleLogout() {
-    setAccountAnchor(null)
-    onLogout()
-  }
-
+export default function Navigation({ term, pane, onBoard, onPane }) {
   return (
     <div className="navigation">
       <div className="navigation-brand"><Brand /></div>
@@ -74,25 +64,6 @@ export default function Navigation({ term, pane, user, logoutPending, onBoard, o
           ))}
         </div>
       </nav>
-      <div className="navigation-account">
-        <button
-          type="button"
-          className="account-button"
-          aria-label="Account"
-          aria-haspopup="menu"
-          aria-expanded={accountAnchor != null}
-          disabled={logoutPending}
-          onClick={(event) => setAccountAnchor(event.currentTarget)}
-        >
-          <span className="account-avatar" aria-hidden="true">{initials}</span>
-          <span className="account-name">{user?.username ?? 'Account'}</span>
-          <ChevronDown size={15} aria-hidden="true" />
-        </button>
-        <Menu anchorEl={accountAnchor} open={accountAnchor != null} onClose={() => setAccountAnchor(null)}>
-          {user?.email && <MenuItem disabled>{user.email}</MenuItem>}
-          <MenuItem onClick={handleLogout}><LogOut size={16} aria-hidden="true" />&ensp;Log out</MenuItem>
-        </Menu>
-      </div>
     </div>
   )
 }
