@@ -19,6 +19,8 @@ A personal sprint board.
 
 ## Setup
 
+Please refer to the User Manual located in `docs/` for a comprehensive guide on all features and an easier setup guide.
+
 Start MySQL if it isn't already running:
 
 | OS      | Command                                                   |
@@ -46,9 +48,6 @@ DB_PASSWORD=
 `DB_HOST`, `DB_PORT`, and `DB_NAME` default to `127.0.0.1`, `3306`, and `ppm`. If the connection
 fails with an RSA public key error, set `DB_SERVER_PUBLIC_KEY` to the path of the server's
 `public_key.pem`.
-
-A database created before `LoginSession` was added needs
-`db/migrations/add_sessions_and_permissions.sql` applied once.
 
 ## Running
 
