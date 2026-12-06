@@ -1,4 +1,5 @@
 # PPM: Personal Project Manager
+Created by Connor Bache, Victor A. Bender
 
 A personal sprint board.
 
