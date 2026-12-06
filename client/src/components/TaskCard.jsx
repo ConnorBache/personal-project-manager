@@ -1,40 +1,95 @@
 import { useState } from 'react'
-import { Button, Card, CardActionArea, CardActions, CardContent, Chip, Menu, MenuItem, Typography } from '@mui/material'
+import { Menu, MenuItem } from '@mui/material'
+import { useDraggable } from '@dnd-kit/core'
+import { ArrowUpRight, CalendarDays, Ellipsis, GripVertical, UsersRound } from 'lucide-react'
 import { PRIORITY_LABELS, STATUS_LABELS } from '../utils/labels.js'
 import { hasPermission } from '../utils/permissions.js'
 
-// new Date('2026-12-05') is read as UTC and shows Dec 4 in US time zones.
 function formatDueDate(dueDate) {
   const [year, month, day] = dueDate.split('-')
   return new Date(year, month - 1, day).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 }
 
-export default function TaskCard({ task, onClick, onMove }) {
+function TaskDetails({ task }) {
+  return (
+    <>
+      <span className="task-title">{task.name}</span>
+      {task.categoryName && (
+        <span className="task-category" style={{ '--category-color': task.color }}>
+          <span className="category-dot" aria-hidden="true" />
+          {task.categoryName}
+        </span>
+      )}
+      <span className="task-meta">
+        <span className="priority-pill" data-priority={task.priority}>
+          <span aria-hidden="true" />{PRIORITY_LABELS[task.priority]}
+        </span>
+        {task.dueDate && (
+          <span className="due-date">
+            <CalendarDays size={14} aria-hidden="true" />
+            <time dateTime={task.dueDate}>{formatDueDate(task.dueDate)}</time>
+          </span>
+        )}
+        {task.shared && <UsersRound className="shared-icon" size={15} role="img" aria-label="Shared" />}
+      </span>
+    </>
+  )
+}
+
+export function TaskPreview({ task }) {
+  return <div className="task-card task-preview" aria-hidden="true"><TaskDetails task={task} /></div>
+}
+
+export default function TaskCard({ task, movePending, onClick, onMove }) {
   const [moveMenu, setMoveMenu] = useState(null)
+  const canMove = hasPermission(task.permission, 'W')
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging } = useDraggable({
+    id: task.taskID,
+    data: { task },
+    disabled: !canMove || movePending,
+  })
+
+  function handlePointerDown(event) {
+    if (event.pointerType === 'mouse') listeners?.onPointerDown?.(event)
+  }
 
   return (
-    <Card
-      variant="outlined"
-      sx={{ flexShrink: 0, ...(task.color && { borderLeft: `4px solid ${task.color}` }) }}
-    >
-      <CardActionArea onClick={onClick}>
-        <CardContent>
-          <Typography sx={{ overflowWrap: 'anywhere' }}>{task.name}</Typography>
-          <Chip size="small" label={PRIORITY_LABELS[task.priority]} />
-          {task.dueDate && <Typography variant="body2">Due {formatDueDate(task.dueDate)}</Typography>}
-        </CardContent>
-      </CardActionArea>
-      {/* Outside CardActionArea, which is itself a button. */}
-      <CardActions>
-        <Button
-          size="small"
-          disabled={!hasPermission(task.permission, 'W')}
-          onClick={(event) => setMoveMenu(event.currentTarget)}
-        >
-          Move to…
-        </Button>
-        {task.shared && <Typography variant="caption" color="text.secondary">Shared</Typography>}
-      </CardActions>
+    <article ref={setNodeRef} className="task-card" data-dragging={isDragging} data-task-id={task.taskID}>
+      <button
+        className="task-open"
+        type="button"
+        aria-label={task.name}
+        onClick={onClick}
+        onPointerDown={handlePointerDown}
+      >
+        <TaskDetails task={task} />
+      </button>
+      {canMove && (
+        <div className="task-actions">
+          <button
+            ref={setActivatorNodeRef}
+            type="button"
+            className="icon-control drag-handle"
+            {...attributes}
+            {...listeners}
+            aria-label={'Drag ' + task.name}
+            disabled={movePending}
+          >
+            <GripVertical size={17} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="icon-control"
+            aria-label="Move to…"
+            aria-haspopup="menu"
+            aria-expanded={moveMenu != null}
+            disabled={movePending}
+            onClick={(event) => setMoveMenu(event.currentTarget)}
+          >
+            <Ellipsis size={18} aria-hidden="true" />
+          </button>
+        </div>
+      )}
       <Menu anchorEl={moveMenu} open={moveMenu != null} onClose={() => setMoveMenu(null)}>
         {Object.entries(STATUS_LABELS)
           .filter(([status]) => status !== task.status)
@@ -46,10 +101,10 @@ export default function TaskCard({ task, onClick, onMove }) {
                 onMove(status)
               }}
             >
-              {label}
+              <ArrowUpRight size={15} aria-hidden="true" />&ensp;{label}
             </MenuItem>
           ))}
       </Menu>
-    </Card>
+    </article>
   )
 }

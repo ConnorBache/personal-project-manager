@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import {
-  Alert, Box, Button, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TableSortLabel,
-  TextField, Typography,
+  Alert, Button, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TableSortLabel, TextField,
 } from '@mui/material'
+import { ChartNoAxesCombined } from 'lucide-react'
 import { generateProgressReportAPI } from '../../api/clientAPI.js'
 import { SERVER_UNREACHABLE, errorMessage } from '../../utils/errorMessages.js'
 import { TERM_LABELS } from '../../utils/labels.js'
 
-const COLUMNS = {
+const columns = {
   catName: 'Category',
   boardTerm: 'Board',
   tasksCreated: 'Created',
@@ -15,43 +15,41 @@ const COLUMNS = {
   percentFinished: '% Finished',
   tasksOverdue: 'Overdue',
 }
-const TERMS = Object.keys(TERM_LABELS)
+const terms = Object.keys(TERM_LABELS)
 
-// YYYY-MM-DD in local time.
 function today() {
   return new Date().toLocaleDateString('en-CA')
 }
 
-// Boards sort Daily → Long-term, and an empty % (nothing created) sorts lowest.
 function sortValue(row, column) {
-  if (column === 'boardTerm') return TERMS.indexOf(row.boardTerm)
+  if (column === 'boardTerm') return terms.indexOf(row.boardTerm)
   return row[column] ?? -1
 }
 
-export default function ReportPane({ intUserToken, onBack }) {
+export default function ReportPane({ intUserToken }) {
   const [startDate, setStartDate] = useState(() => today().slice(0, 8) + '01')
   const [endDate, setEndDate] = useState(today)
   const [rows, setRows] = useState(null)
   const [orderBy, setOrderBy] = useState(null)
   const [order, setOrder] = useState('asc')
   const [error, setError] = useState(null)
+  const [pending, setPending] = useState(false)
 
   async function handleSubmit(event) {
     event.preventDefault()
+    if (pending) return
+    setPending(true)
+    setError(null)
     try {
       const [failed, result, message] = await generateProgressReportAPI({
-        intUserToken,
-        dateStartDate: startDate,
-        dateEndDate: endDate,
+        intUserToken, dateStartDate: startDate, dateEndDate: endDate,
       })
-      if (failed) {
-        setError(errorMessage(result, message))
-        return
-      }
-      setRows(result)
-      setError(null)
+      if (failed) setError(errorMessage(result, message))
+      else setRows(result)
     } catch {
       setError(SERVER_UNREACHABLE)
+    } finally {
+      setPending(false)
     }
   }
 
@@ -69,43 +67,46 @@ export default function ReportPane({ intUserToken, onBack }) {
     : rows
 
   return (
-    <Box sx={{ p: 2, flexGrow: 1, minHeight: 0, overflowY: 'auto' }}>
-      <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mb: 2 }}>
-        <Typography variant="h5" component="h1" sx={{ flexGrow: 1 }}>Progress Report</Typography>
-        <Button variant="outlined" onClick={onBack}>Back to Board</Button>
-      </Stack>
-      <Stack component="form" onSubmit={handleSubmit} direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ mb: 2 }}>
-        <TextField
-          label="Start date"
-          type="date"
-          required
-          value={startDate}
-          onChange={(event) => setStartDate(event.target.value)}
-          slotProps={{ inputLabel: { shrink: true } }}
-        />
-        <TextField
-          label="End date"
-          type="date"
-          required
-          value={endDate}
-          onChange={(event) => setEndDate(event.target.value)}
-          slotProps={{ inputLabel: { shrink: true } }}
-        />
-        <Button type="submit" variant="contained">Generate</Button>
-      </Stack>
-      {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
-      {rows && (
-        <TableContainer>
-          <Table size="small">
+    <section className="workspace-page" aria-labelledby="report-title">
+      <header className="page-header"><h1 id="report-title">Progress report</h1></header>
+      <div className="surface report-filter-surface">
+        <form className="report-filters" onSubmit={handleSubmit}>
+          <TextField
+            label="Start date"
+            type="date"
+            required
+            size="small"
+            value={startDate}
+            onChange={(event) => setStartDate(event.target.value)}
+            slotProps={{ inputLabel: { shrink: true } }}
+          />
+          <TextField
+            label="End date"
+            type="date"
+            required
+            size="small"
+            value={endDate}
+            onChange={(event) => setEndDate(event.target.value)}
+            slotProps={{ inputLabel: { shrink: true } }}
+          />
+          <Button variant="contained" type="submit" disabled={pending} startIcon={<ChartNoAxesCombined size={16} />}>
+            Generate
+          </Button>
+        </form>
+      </div>
+      {error && <Alert sx={{ mb: 2 }} severity="error">{error}</Alert>}
+      {sortedRows && (
+        <TableContainer className="surface">
+          <Table size="small" className="report-table" aria-label="Progress report">
             <TableHead>
               <TableRow>
-                {Object.entries(COLUMNS).map(([column, label]) => (
-                  <TableCell key={column} sortDirection={orderBy === column ? order : false}>
-                    <TableSortLabel
-                      active={orderBy === column}
-                      direction={orderBy === column ? order : 'asc'}
-                      onClick={() => handleSort(column)}
-                    >
+                {Object.entries(columns).map(([column, label]) => (
+                  <TableCell
+                    key={column}
+                    align={column === 'catName' || column === 'boardTerm' ? 'left' : 'right'}
+                    sortDirection={orderBy === column ? order : false}
+                  >
+                    <TableSortLabel active={orderBy === column} direction={orderBy === column ? order : 'asc'} onClick={() => handleSort(column)}>
                       {label}
                     </TableSortLabel>
                   </TableCell>
@@ -114,24 +115,22 @@ export default function ReportPane({ intUserToken, onBack }) {
             </TableHead>
             <TableBody>
               {sortedRows.map((row) => (
-                <TableRow key={`${row.catID}-${row.boardTerm}`}>
+                <TableRow key={row.catID + '-' + row.boardTerm}>
                   <TableCell>{row.catName}</TableCell>
                   <TableCell>{TERM_LABELS[row.boardTerm]}</TableCell>
-                  <TableCell>{row.tasksCreated}</TableCell>
-                  <TableCell>{row.tasksFinished}</TableCell>
-                  <TableCell>{row.percentFinished == null ? '—' : `${row.percentFinished}%`}</TableCell>
-                  <TableCell>{row.tasksOverdue}</TableCell>
+                  <TableCell className="report-value" align="right">{row.tasksCreated}</TableCell>
+                  <TableCell className="report-value" align="right">{row.tasksFinished}</TableCell>
+                  <TableCell className="report-value" align="right">{row.percentFinished == null ? '—' : row.percentFinished + '%'}</TableCell>
+                  <TableCell className="report-value" align="right">{row.tasksOverdue}</TableCell>
                 </TableRow>
               ))}
               {rows.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={6}>No tasks in this period.</TableCell>
-                </TableRow>
+                <TableRow><TableCell colSpan={6} className="report-empty">No results</TableCell></TableRow>
               )}
             </TableBody>
           </Table>
         </TableContainer>
       )}
-    </Box>
+    </section>
   )
 }
