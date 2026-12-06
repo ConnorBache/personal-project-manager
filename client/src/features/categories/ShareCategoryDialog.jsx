@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import {
   Alert, Autocomplete, Button, Dialog, DialogActions, DialogContent, DialogTitle, FormControl,
   FormControlLabel, FormLabel, Radio, RadioGroup, TextField,
@@ -13,29 +13,32 @@ export default function ShareCategoryDialog({ category, intUserToken, onClose })
   const [username, setUsername] = useState('')
   const [suggestions, setSuggestions] = useState([])
   const [level, setLevel] = useState('R')
-  const [result, setResult] = useState(null) // { severity, text }
+  const [result, setResult] = useState(null)
+  const [pending, setPending] = useState(false)
+  const searchRequest = useRef(0)
 
   async function handleUsernameChange(event, value) {
     setUsername(value)
+    const request = ++searchRequest.current
     if (!value) {
       setSuggestions([])
       return
     }
     try {
       const [failed, usernames] = await getTopTenUsernamesByUsernameStart({ intUserToken, strUsernameStart: value })
-      setSuggestions(failed ? [] : usernames)
+      if (request === searchRequest.current) setSuggestions(failed ? [] : usernames)
     } catch {
-      setSuggestions([])
+      if (request === searchRequest.current) setSuggestions([])
     }
   }
 
   async function handleSubmit(event) {
     event.preventDefault()
+    if (pending) return
+    setPending(true)
+    setResult(null)
     try {
-      const [lookupFailed, userIDOrCode, lookupMessage] = await getUserIDByUsername({
-        intUserToken,
-        strUsername: username,
-      })
+      const [lookupFailed, userIDOrCode, lookupMessage] = await getUserIDByUsername({ intUserToken, strUsername: username })
       if (lookupFailed) {
         setResult({ severity: 'error', text: errorMessage(userIDOrCode, lookupMessage) })
         return
@@ -48,17 +51,19 @@ export default function ShareCategoryDialog({ category, intUserToken, onClose })
       })
       setResult(failed
         ? { severity: 'error', text: errorMessage(code, message) }
-        : { severity: 'success', text: `Access updated for ${username}.` })
+        : { severity: 'success', text: 'Access updated' })
     } catch {
       setResult({ severity: 'error', text: SERVER_UNREACHABLE })
+    } finally {
+      setPending(false)
     }
   }
 
   return (
-    <Dialog open onClose={onClose} fullWidth maxWidth="xs">
+    <Dialog open onClose={pending ? undefined : onClose} fullWidth maxWidth="xs">
       <form onSubmit={handleSubmit}>
-        <DialogTitle sx={{ overflowWrap: 'anywhere' }}>Share “{category.name}”</DialogTitle>
-        <DialogContent>
+        <DialogTitle sx={{ overflowWrap: 'anywhere' }}>Share {category.name}</DialogTitle>
+        <DialogContent className="dialog-fields">
           {result && <Alert severity={result.severity}>{result.text}</Alert>}
           <Autocomplete
             freeSolo
@@ -66,23 +71,17 @@ export default function ShareCategoryDialog({ category, intUserToken, onClose })
             filterOptions={(options) => options}
             inputValue={username}
             onInputChange={handleUsernameChange}
-            renderInput={(params) => <TextField {...params} label="Username" required margin="dense" />}
+            renderInput={(params) => <TextField {...params} label="Username" required autoFocus />}
           />
-          <FormControl margin="dense" fullWidth>
+          <FormControl>
             <FormLabel id="share-access">Access</FormLabel>
-            <RadioGroup
-              row
-              aria-labelledby="share-access"
-              value={level}
-              onChange={(event) => setLevel(event.target.value)}
-            >
+            <RadioGroup aria-labelledby="share-access" value={level} onChange={(event) => setLevel(event.target.value)}>
               {Object.entries(ACCESS_LABELS).map(([value, label]) => (
                 <FormControlLabel
                   key={value}
                   value={value}
-                  control={<Radio />}
+                  control={<Radio size="small" />}
                   label={label}
-                  // Only the owner can make someone an admin.
                   disabled={value === 'A' && category.permission !== 'O'}
                 />
               ))}
@@ -90,8 +89,8 @@ export default function ShareCategoryDialog({ category, intUserToken, onClose })
           </FormControl>
         </DialogContent>
         <DialogActions>
-          <Button onClick={onClose}>Close</Button>
-          <Button type="submit" variant="contained">Share</Button>
+          <Button onClick={onClose} disabled={pending}>Close</Button>
+          <Button type="submit" variant="contained" disabled={pending}>Share</Button>
         </DialogActions>
       </form>
     </Dialog>

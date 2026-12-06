@@ -1,34 +1,34 @@
 import { useState } from 'react'
-import { Alert, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle } from '@mui/material'
 import { deleteTaskAPI } from '../../api/clientAPI.js'
+import DeleteConfirmation from '../../components/DeleteConfirmation.jsx'
 import { SERVER_UNREACHABLE, errorMessage } from '../../utils/errorMessages.js'
 
 export default function DeleteTaskDialog({ task, intUserToken, onClose, onDeleted }) {
   const [error, setError] = useState(null)
+  const [pending, setPending] = useState(false)
 
   async function handleDelete() {
+    setPending(true)
+    setError(null)
     try {
       const [failed, code, message] = await deleteTaskAPI({ intUserToken, intTaskID: task.taskID })
       if (failed) setError(errorMessage(code, message))
       else onDeleted()
     } catch {
       setError(SERVER_UNREACHABLE)
+    } finally {
+      setPending(false)
     }
   }
 
   return (
-    <Dialog open onClose={onClose}>
-      <DialogTitle>Delete task?</DialogTitle>
-      <DialogContent>
-        {error && <Alert severity="error">{error}</Alert>}
-        <DialogContentText sx={{ overflowWrap: 'anywhere' }}>
-          “{task.name}” and its move history will be permanently deleted.
-        </DialogContentText>
-      </DialogContent>
-      <DialogActions>
-        <Button onClick={onClose}>Cancel</Button>
-        <Button color="error" variant="contained" onClick={handleDelete}>Delete</Button>
-      </DialogActions>
-    </Dialog>
+    <DeleteConfirmation
+      title="Delete task?"
+      name={task.name}
+      error={error}
+      pending={pending}
+      onClose={onClose}
+      onConfirm={handleDelete}
+    />
   )
 }

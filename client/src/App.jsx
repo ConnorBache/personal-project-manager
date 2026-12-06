@@ -1,26 +1,37 @@
-import { useState } from 'react'
-import { Alert, AppBar, Box, Button, Menu, MenuItem, Tab, Tabs, Toolbar, Typography } from '@mui/material'
+import { lazy, Suspense, useState } from 'react'
+import { Alert, Drawer, IconButton, LinearProgress } from '@mui/material'
+import { Menu as MenuIcon } from 'lucide-react'
 import { logoutAPI } from './api/clientAPI.js'
+import Navigation, { Brand } from './components/Navigation.jsx'
 import LoginDialog from './features/auth/LoginDialog.jsx'
-import BoardPane from './features/board/BoardPane.jsx'
 import useBoards from './features/board/useBoards.js'
-import CategoriesPane from './features/categories/CategoriesPane.jsx'
-import ReportPane from './features/report/ReportPane.jsx'
 import { SERVER_UNREACHABLE, errorMessage } from './utils/errorMessages.js'
-import { TERM_LABELS } from './utils/labels.js'
+
+const BoardPane = lazy(() => import('./features/board/BoardPane.jsx'))
+const CategoriesPane = lazy(() => import('./features/categories/CategoriesPane.jsx'))
+const ReportPane = lazy(() => import('./features/report/ReportPane.jsx'))
 
 export default function App() {
   const [term, setTerm] = useState('daily')
   const [pane, setPane] = useState('board')
   const [token, setToken] = useState(null)
-  const [accountMenu, setAccountMenu] = useState(null)
+  const [navOpen, setNavOpen] = useState(false)
   const [logoutPending, setLogoutPending] = useState(false)
   const [logoutError, setLogoutError] = useState(null)
-  const { boards, categories, user, error, reload } = useBoards(token)
+  const { boards, categories, user, error, loading, reload } = useBoards(token)
   const currentBoard = boards.find((board) => board.term === term)
 
+  function openPane(nextPane) {
+    setPane(nextPane)
+    setNavOpen(false)
+  }
+
+  function selectBoard(nextTerm) {
+    setTerm(nextTerm)
+    openPane('board')
+  }
+
   async function handleLogout() {
-    setAccountMenu(null)
     setLogoutError(null)
     setLogoutPending(true)
     try {
@@ -29,8 +40,8 @@ export default function App() {
         setLogoutError(errorMessage(code, message))
         return
       }
-      setPane('board')
       setToken(null)
+      selectBoard('daily')
     } catch {
       setLogoutError(SERVER_UNREACHABLE)
     } finally {
@@ -38,54 +49,53 @@ export default function App() {
     }
   }
 
+  if (token == null) return <LoginDialog onLogin={setToken} />
+
+  const navigation = {
+    term, pane, user, logoutPending,
+    onBoard: selectBoard,
+    onPane: openPane,
+    onLogout: handleLogout,
+  }
+
   return (
-    <Box sx={{ height: '100vh', display: 'flex', flexDirection: 'column' }}>
-      <AppBar position="static" enableColorOnDark>
-        <Toolbar>
-          <Typography variant="h6" sx={{ mr: 4 }}>PPM: Personal Project Manager</Typography>
-          <Tabs
-            value={pane === 'board' ? term : false}
-            onChange={(event, newTerm) => {
-              setTerm(newTerm)
-              setPane('board')
-            }}
-            textColor="inherit"
-            sx={{ flexGrow: 1, '& .MuiTabs-indicator': { backgroundColor: 'black' } }}
-          >
-            {Object.entries(TERM_LABELS).map(([value, label]) => (
-              <Tab key={value} value={value} label={label} />
-            ))}
-          </Tabs>
-          <Button color="inherit" disabled={logoutPending} onClick={(event) => setAccountMenu(event.currentTarget)}>Account</Button>
-          <Menu anchorEl={accountMenu} open={accountMenu != null} onClose={() => setAccountMenu(null)}>
-            <MenuItem disabled>{user?.username} · {user?.email}</MenuItem>
-            <MenuItem onClick={handleLogout}>Log out</MenuItem>
-          </Menu>
-        </Toolbar>
-      </AppBar>
-      {(logoutError || error) && <Alert severity="error">{logoutError || error}</Alert>}
-      {pane === 'board' && (
-        <BoardPane
-          key={token}
-          tasks={currentBoard?.tasks}
-          term={term}
-          categories={categories}
-          intUserToken={token}
-          onChanged={reload}
-          onOpenPane={setPane}
-        />
-      )}
-      {pane === 'categories' && (
-        <CategoriesPane
-          categories={categories}
-          user={user}
-          intUserToken={token}
-          onChanged={reload}
-          onBack={() => setPane('board')}
-        />
-      )}
-      {pane === 'report' && <ReportPane intUserToken={token} onBack={() => setPane('board')} />}
-      {token == null && <LoginDialog onLogin={setToken} />}
-    </Box>
+    <div className="app-shell">
+      <aside className="desktop-sidebar"><Navigation {...navigation} /></aside>
+      <Drawer
+        open={navOpen}
+        onClose={() => setNavOpen(false)}
+        slotProps={{ paper: { sx: { width: 'min(264px, 88vw)' } } }}
+      >
+        <Navigation {...navigation} />
+      </Drawer>
+      <main className="app-main">
+        <div className="mobile-topbar">
+          <Brand />
+          <IconButton aria-label="Open navigation" onClick={() => setNavOpen(true)}>
+            <MenuIcon size={22} />
+          </IconButton>
+        </div>
+        {loading && <LinearProgress aria-label="Loading boards" className="workspace-progress" />}
+        {(logoutError || error) && (
+          <div className="workspace-alert"><Alert severity="error">{logoutError || error}</Alert></div>
+        )}
+        <Suspense fallback={<LinearProgress aria-label="Loading workspace" className="workspace-progress" />}>
+          {pane === 'board' && (
+            <BoardPane
+              key={token}
+              tasks={currentBoard?.tasks}
+              term={term}
+              categories={categories}
+              intUserToken={token}
+              onChanged={reload}
+            />
+          )}
+          {pane === 'categories' && (
+            <CategoriesPane categories={categories} user={user} intUserToken={token} onChanged={reload} />
+          )}
+          {pane === 'report' && <ReportPane intUserToken={token} />}
+        </Suspense>
+      </main>
+    </div>
   )
 }

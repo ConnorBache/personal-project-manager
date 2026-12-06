@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   getAuthorizationLevelAPI, getUserIDEmailAndUsernameByToken, viewBoardsAPI, viewCategoriesAPI,
 } from '../../api/clientAPI.js'
@@ -7,18 +7,20 @@ import { SERVER_UNREACHABLE, errorMessage } from '../../utils/errorMessages.js'
 const EMPTY = { boards: [], categories: [], user: null }
 
 export default function useBoards(intUserToken) {
-  const [state, setState] = useState({ token: intUserToken, data: EMPTY, error: null })
+  const [state, setState] = useState({ token: intUserToken, data: EMPTY, error: null, loading: intUserToken != null })
+  const latestRequest = useRef(0)
 
   // A logout or a new login drops the previous user's data right away.
   if (intUserToken !== state.token) {
-    setState({ token: intUserToken, data: EMPTY, error: null })
+    setState({ token: intUserToken, data: EMPTY, error: null, loading: intUserToken != null })
   }
 
   const reload = useCallback(async () => {
     if (intUserToken == null) return
-    // A request started before logout can finish after the session changes.
+    const request = ++latestRequest.current
     function update(changes) {
-      setState(current => current.token === intUserToken ? { ...current, ...changes } : current)
+      if (request !== latestRequest.current) return
+      setState(current => current.token === intUserToken ? { ...current, ...changes, loading: false } : current)
     }
     try {
       const results = await Promise.all([
@@ -65,6 +67,7 @@ export default function useBoards(intUserToken) {
               tabIDs,
               shared,
               color: categoryByID.get(task.catID)?.color,
+              categoryName: categoryByID.get(task.catID)?.name,
               permission: shared ? categoryByID.get(task.catID)?.permission ?? 'N' : 'O',
             })))
           }),
@@ -80,5 +83,5 @@ export default function useBoards(intUserToken) {
     reload()
   }, [reload])
 
-  return { ...state.data, error: state.error, reload }
+  return { ...state.data, error: state.error, loading: state.loading, reload }
 }
